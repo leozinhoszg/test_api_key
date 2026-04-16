@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Testador de chaves de API</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 560px; margin: 3rem auto; padding: 0 1rem; color: #111; }
+    h1 { font-size: 1.4rem; margin-bottom: .25rem; }
+    p.lead { color: #555; margin-top: 0; }
+    label { display: block; margin: 1rem 0 .25rem; font-weight: 600; }
+    input, select, button { font-size: 1rem; padding: .55rem .75rem; box-sizing: border-box; font-family: inherit; }
+    input, select { width: 100%; border: 1px solid #ccc; border-radius: 4px; }
+    button { margin-top: 1rem; cursor: pointer; background: #111; color: #fff; border: 0; border-radius: 4px; padding: .6rem 1.4rem; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #result { margin-top: 1.25rem; padding: .75rem 1rem; border-radius: 4px; display: none; white-space: pre-wrap; word-break: break-word; }
+    .ok { background: #e6f7e6; color: #166534; }
+    .err { background: #fde7e7; color: #991b1b; }
+    code { background: rgba(0,0,0,.06); padding: 0 .3rem; border-radius: 2px; font-size: .9em; }
+  </style>
+</head>
+<body>
+  <h1>Testador de chaves de API</h1>
+  <p class="lead">Valida chaves de OpenAI, Anthropic, Google Gemini e Groq.</p>
+
+  <label for="key">Chave</label>
+  <input id="key" type="password" placeholder="cole a chave aqui" autocomplete="off" spellcheck="false" />
+
+  <label for="provider">Provedor</label>
+  <select id="provider">
+    <option value="auto">Auto-detectar</option>
+    <option value="openai">OpenAI</option>
+    <option value="anthropic">Anthropic</option>
+    <option value="gemini">Google Gemini</option>
+    <option value="groq">Groq</option>
+  </select>
+
+  <button id="go">Testar</button>
+
+  <div id="result"></div>
+
+  <script>
+    const go = document.getElementById("go");
+    const result = document.getElementById("result");
+    const keyInput = document.getElementById("key");
+    const providerSelect = document.getElementById("provider");
+
+    function show(cls, html) {
+      result.className = cls;
+      result.innerHTML = html;
+      result.style.display = "block";
+    }
+
+    function hide() {
+      result.style.display = "none";
+      result.innerHTML = "";
+    }
+
+    async function run() {
+      const key = keyInput.value.trim();
+      if (!key) { show("err", "Digite a chave."); return; }
+
+      go.disabled = true;
+      go.textContent = "Testando...";
+      hide();
+
+      try {
+        const r = await fetch("/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key, provider: providerSelect.value }),
+        });
+        const data = await r.json();
+        if (data.valid) {
+          show("ok", `\u2713 Chave v\u00e1lida (<code>${data.provider}</code>)`);
+        } else {
+          const prov = data.provider ? ` [<code>${data.provider}</code>]` : "";
+          const msg = (data.error || "Inv\u00e1lida").replace(/</g, "&lt;");
+          show("err", `\u2717 ${msg}${prov}`);
+        }
+      } catch (e) {
+        show("err", `\u2717 Erro: ${e.message}`);
+      } finally {
+        go.disabled = false;
+        go.textContent = "Testar";
+      }
+    }
+
+    go.addEventListener("click", run);
+    keyInput.addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
+  </script>
+</body>
+</html>
